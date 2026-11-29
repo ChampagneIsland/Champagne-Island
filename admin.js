@@ -19,10 +19,15 @@
   const isoDay = d => `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`;
   const today = () => isoDay(new Date());
   const addDays = (s, n) => { const d = new Date(s + "T12:00:00"); d.setDate(d.getDate() + n); return isoDay(d); };
-  const niceDay = s => new Date(s + "T12:00:00").toLocaleDateString("en-GB", { weekday: "short", day: "numeric", month: "short", year: "numeric" });
-  const niceTime = s => { const d = new Date(s); return isNaN(d) ? "" : d.toLocaleDateString("en-GB", { day: "numeric", month: "short" }); };
-  const months = ["Jan","Feb","Mar","Apr","May","Jun","Jul","Aug","Sep","Oct","Nov","Dec"];
-  const ym = v => { const m = /^(\d{4})-(\d{2})$/.exec(v || ""); return m ? months[+m[2] - 1] + " " + m[1] : v || ""; };
+  // Dates and words follow the language switch (i18n.js)
+  const LOC = () => (window.CI_I18N ? window.CI_I18N.locale() : "en-GB");
+  const T = x => (window.CI_I18N ? window.CI_I18N.t(x) : x);
+  const cap = x => x.charAt(0).toUpperCase() + x.slice(1);
+  const skip = n => { n.setAttribute("data-i18n-skip", ""); return n; };   // guests' own words are never translated
+  const niceDay = s => new Date(s + "T12:00:00").toLocaleDateString(LOC(), { weekday: "short", day: "numeric", month: "short", year: "numeric" });
+  const shortDay = s => new Date(s + "T12:00:00").toLocaleDateString(LOC(), { weekday: "short", day: "numeric", month: "short" });
+  const niceTime = s => { const d = new Date(s); return isNaN(d) ? "" : d.toLocaleDateString(LOC(), { day: "numeric", month: "short" }); };
+  const ym = v => { const m = /^(\d{4})-(\d{2})$/.exec(v || ""); return m ? new Date(+m[1], +m[2] - 1, 1).toLocaleDateString(LOC(), { month: "short", year: "numeric" }) : v || ""; };
   const say = (msg, bad) => { note.textContent = msg; note.className = "toast" + (bad ? " bad" : ""); note.hidden = false; clearTimeout(say.t); say.t = setTimeout(() => note.hidden = true, 4000); };
   const isOwner = () => me.role === "owner";
   const save = s => { session = s; try { s ? localStorage.setItem(STORE, JSON.stringify(s)) : localStorage.removeItem(STORE); } catch (e) {} };
@@ -171,14 +176,14 @@
     c.append(top, date, what);
     if (closedOn(b.visit_date) && ["pending", "confirmed"].includes(b.status)) c.append(el("p", "warn", "This date is marked as closed. Contact the guest."));
     const who = el("div", "bwho");
-    who.append(el("strong", null, b.name));
+    who.append(skip(el("strong", null, b.name)));
     const links = el("div", "blinks");
     const wa = waLink(b);
     if (wa) { const a = el("a", "bchip wa", "WhatsApp"); a.href = wa; a.target = "_blank"; a.rel = "noopener"; links.append(a); }
     const call = el("a", "bchip", "Call " + b.phone); call.href = "tel:" + b.phone.replace(/[^\d+]/g, ""); links.append(call);
     if (b.email) { const m = el("a", "bchip", b.email); m.href = `mailto:${b.email}?subject=${encodeURIComponent("Your Champagne Island booking " + b.ref)}`; links.append(m); }
     who.append(links); c.append(who);
-    if (b.notes) c.append(el("blockquote", "bnotes", b.notes));
+    if (b.notes) c.append(skip(el("blockquote", "bnotes", b.notes)));
     c.append(el("p", "meta", `Sent ${niceTime(b.created_at)}` + (b.handled_by ? ` · last updated by ${b.handled_by}` : "")));
 
     const acts = el("div", "acts");
@@ -218,8 +223,8 @@
     const top = el("div", "rtop");
     const st = el("span", "stars", "★".repeat(r.rating) + "☆".repeat(5 - r.rating)); st.setAttribute("aria-label", r.rating + " out of 5 stars");
     top.append(st, el("span", "when", "Sent " + niceTime(r.created_at)));
-    const who = el("p", "who"); who.append(el("strong", null, r.first_name), document.createTextNode(" · " + r.city_country));
-    c.append(top, el("blockquote", null, r.review), who, el("p", "meta", `Visited ${ym(r.visit_date)} · ${r.service}`));
+    const who = skip(el("p", "who")); who.append(el("strong", null, r.first_name), document.createTextNode(" · " + r.city_country));
+    c.append(top, skip(el("blockquote", null, r.review)), who, el("p", "meta", `Visited ${ym(r.visit_date)} · ${r.service}`));
     if (r.contact) { const p = el("p", "private"); p.append(el("b", null, "Private contact: "), document.createTextNode(r.contact)); c.append(p); }
     const acts = el("div", "acts");
     const main = el("button", "btn small" + (r.approved ? " plain" : ""), r.approved ? "Hide from website" : "Approve");
@@ -272,7 +277,8 @@
     const w = el("label", "cf"); w.append(el("span", null, label));
     const input = el(opts.area ? "textarea" : "input"); input.dataset.key = key; input.maxLength = opts.max || 200;
     if (opts.area) input.rows = opts.rows || 2;
-    input.placeholder = def ? "Website shows: " + def : "Not set";
+    const esDef = opts.es && def && window.CI_I18N ? (window.CI_I18N.tr(def) || def) : def;
+    input.placeholder = def ? (opts.es ? "Spanish site shows: " : "Website shows: ") + esDef : "Not set";
     w.append(input);
     if (opts.help) w.append(el("small", null, opts.help));
     return w;
@@ -280,17 +286,21 @@
   function buildContent() {
     const f = $("#content-form"); if (f.dataset.built) return; f.dataset.built = "1";
     const g1 = el("fieldset", "cgroup"); g1.append(el("legend", null, "Announcement"),
-      field("announcement", "Message at the bottom of every page", "", { area: true, max: 200, help: "For example: \"Closed Dec 24 to 26 for the holidays.\" Leave empty to hide it." }));
+      field("announcement", "Message at the bottom of every page", "", { area: true, max: 200, help: "For example: \"Closed Dec 24 to 26 for the holidays.\" Leave empty to hide it." }),
+      field("announcement.es", "Same message in Spanish", "", { area: true, max: 200, es: true, help: "Shown when the website is in Spanish. If you leave it empty, the English message shows." }));
     const g2 = el("fieldset", "cgroup"); g2.append(el("legend", null, "Contact"),
       field("contact.phone", "Phone / WhatsApp", "", { max: 30, help: "Shown in Contact on the homepage and on Plan your visit." }),
-      field("contact.directions", "Getting here", "A short boat ride from the mainland, within sight of the Placencia Peninsula.", { area: true, rows: 3, max: 400 }));
+      field("contact.directions", "Getting here", "A short boat ride from the mainland, within sight of the Placencia Peninsula.", { area: true, rows: 3, max: 400 }),
+      field("contact.directions.es", "Getting here, in Spanish", "A short boat ride from the mainland, within sight of the Placencia Peninsula.", { area: true, rows: 3, max: 400, es: true }));
     const g3 = el("fieldset", "cgroup"); g3.append(el("legend", null, "Service prices and details"),
-      el("p", "hint", "Leave a box empty to keep what the website shows now. When you set a price, its label changes from \"Sample price\" to \"Price\"."));
+      el("p", "hint", "Leave a box empty to keep what the website shows now. When you set a price, its label changes from \"Sample price\" to \"Price\". The Spanish boxes are used when the website is in Spanish; if one is empty, the English text shows."));
     SERVICES.forEach(([slug, name, price, per, detail]) => {
       const d = el("details", "svcbox"); d.append(el("summary", null, name));
       const row = el("div", "svcrow");
       row.append(field("price." + slug, "Price", price, { max: 40 }), field("per." + slug, "Price note", per, { max: 60 }), field("detail." + slug, "Details line", detail, { max: 120 }));
-      d.append(row); g3.append(d);
+      const rowEs = el("div", "svcrow");
+      rowEs.append(field("price." + slug + ".es", "Price, in Spanish", price, { max: 40, es: true }), field("per." + slug + ".es", "Price note, in Spanish", per, { max: 60, es: true }), field("detail." + slug + ".es", "Details line, in Spanish", detail, { max: 120, es: true }));
+      d.append(row, rowEs); g3.append(d);
     });
     f.prepend(g1, g2, g3);
   }
@@ -392,7 +402,7 @@
     const top = el("div", "rtop");
     top.append(el("span", "pill " + (m.role === "owner" ? "p-owner" : "p-staff"), m.role === "owner" ? "Owner" : "Staff"),
       el("span", "when", m.active ? ago(m.last_sign_in_at) : "Login switched off"));
-    const nm = el("p", "bdate", m.full_name || m.username); if (self) nm.append(el("span", "soon", "You"));
+    const nm = el("p", "bdate"); nm.append(skip(el("span", null, m.full_name || m.username))); if (self) nm.append(el("span", "soon", "You"));
     c.append(top, nm, el("p", "meta", "Signs in as: " + m.username));
 
     const box = el("div", "editbox"); box.hidden = true;
@@ -466,7 +476,8 @@
   const ACTIVE = ["pending", "confirmed", "arrived"];
   const covers = (b, d) => d >= b.visit_date && d <= addDays(b.visit_date, Math.max(1, b.nights || 1) - 1);
   const dayName = d => { const t = today(); return d === t ? "Today" : d === addDays(t, 1) ? "Tomorrow" : d === addDays(t, -1) ? "Yesterday" : ""; };
-  const longDay = d => new Date(d + "T12:00:00").toLocaleDateString("en-GB", { weekday: "long", day: "numeric", month: "long", year: "numeric" });
+  const longDay = d => cap(new Date(d + "T12:00:00").toLocaleDateString(LOC(), { weekday: "long", day: "numeric", month: "long", year: "numeric" }));
+  const longDayNY = d => cap(new Date(d + "T12:00:00").toLocaleDateString(LOC(), { weekday: "long", day: "numeric", month: "long" }));
 
   async function ensureRange(from) {
     if (from >= loadedFrom) return;
@@ -494,13 +505,13 @@
       parts.forEach((p, i) => { if (i) wl.append(document.createTextNode(" and ")); wl.append(p); });
       wl.append(document.createTextNode(pend + newRev > 1 ? " are waiting for you." : " is waiting for you."));
     }
-    $("#today-title").textContent = new Date().toLocaleDateString("en-GB", { weekday: "long", day: "numeric", month: "long" });
+    $("#today-title").textContent = cap(new Date().toLocaleDateString(LOC(), { weekday: "long", day: "numeric", month: "long" }));
 
     // strip
     const days = Array.from({ length: 14 }, (_, i) => addDays(stripStart, i));
     const guests = d => bookings.filter(b => ACTIVE.includes(b.status) && covers(b, d)).reduce((s, b) => s + b.group_size, 0);
     const counts = days.map(guests), top = Math.max(10, ...counts);
-    $("#tide-range").textContent = `${niceDay(days[0]).replace(/ \d{4}$/, "")} to ${niceDay(days[13])}`;
+    $("#tide-range").textContent = `${shortDay(days[0])} ${T("to")} ${niceDay(days[13])}`;
     $("#tide-date").value = selDay;
     $("#strip").replaceChildren(...days.map((d, i) => {
       const b = el("button", "day"); b.type = "button";
@@ -510,7 +521,7 @@
       const dt = new Date(d + "T12:00:00");
       b.setAttribute("aria-label", `${longDay(d)}: ${counts[i]} guests` + (waiting ? ", request waiting" : "") + (closed ? ", closed" : ""));
       const water = el("span", "water"); water.style.height = Math.round(counts[i] / top * 100) + "%";
-      b.append(water, el("span", "wd", d === t ? "Today" : dt.toLocaleDateString("en-GB", { weekday: "short" })), el("span", "dn", String(dt.getDate())));
+      b.append(water, el("span", "wd", d === t ? "Today" : dt.toLocaleDateString(LOC(), { weekday: "short" })), el("span", "dn", String(dt.getDate())));
       if (counts[i]) b.append(el("span", "ppl", String(counts[i])));
       if (waiting) b.append(el("span", "dot"));
       b.onclick = () => { selDay = d; renderToday(); };
@@ -521,7 +532,7 @@
 
   async function renderDay() {
     const d = selDay, label = dayName(d);
-    $("#day-title").textContent = d === today() ? "Today's guests" : label ? `${label}, ${longDay(d).replace(/ \d{4}$/, "")}` : longDay(d);
+    $("#day-title").textContent = d === today() ? T("Today's guests") : label ? `${T(label)}, ${longDayNY(d)}` : longDay(d);
     const list = bookings.filter(b => covers(b, d)).sort((a, b) => ACTIVE.indexOf(b.status) === -1 ? -1 : 0);
     const active = list.filter(b => ACTIVE.includes(b.status));
     const ppl = active.reduce((s, b) => s + b.group_size, 0), pend = active.filter(b => b.status === "pending").length;
@@ -548,7 +559,7 @@
   function dayRow(b, d) {
     const r = el("div", "brow s-" + b.status);
     const p = el("div", "ppl", String(b.group_size)); p.append(el("small", null, b.group_size === 1 ? "guest" : "guests"));
-    const mid = el("div"); const nm = el("div", "nm", b.name);
+    const mid = el("div"); const nm = skip(el("div", "nm", b.name));
     const stay = b.nights ? `, night ${Math.round((new Date(d) - new Date(b.visit_date)) / 864e5) + 1} of ${b.nights}` : "";
     mid.append(nm, el("div", "sv", `${b.service}${stay}. ${STATUS[b.status]}, ${b.ref}`));
     const act = el("div", "act");
@@ -577,11 +588,11 @@
   /* ---------- History (owner) ---------- */
   let hRows = [], hDone = false;
   const TYPE = { booking: "Booking", review: "Review", closed_day: "Closed day", content: "Site content", team: "Team" };
-  const timeOf = s => new Date(s).toLocaleTimeString("en-GB", { hour: "2-digit", minute: "2-digit" });
+  const timeOf = s => new Date(s).toLocaleTimeString(LOC(), { hour: "2-digit", minute: "2-digit" });
   function entry(x) {
     const li = el("li", "entry");
     const tm = el("time", null, timeOf(x.at)); tm.dateTime = x.at;
-    const what = el("div", "what"); what.append(el("span", "tag t-" + x.target_type, TYPE[x.target_type] || x.target_type), document.createTextNode(x.summary));
+    const what = el("div", "what"); what.append(el("span", "tag t-" + x.target_type, TYPE[x.target_type] || x.target_type), el("span", null, x.summary));
     const by = el("div", "by"); by.append(document.createTextNode("By "), el("b", null, x.actor), document.createTextNode(x.actor_role ? ` (${x.actor_role})` : ""));
     li.append(tm, what, by);
     return li;
@@ -611,7 +622,7 @@
     hRows.forEach(x => { const k = isoDay(new Date(x.at)); if (!groups.has(k)) groups.set(k, []); groups.get(k).push(x); });
     list.replaceChildren(...[...groups].map(([k, xs]) => {
       const s = el("div", "tday"); const label = dayName(k);
-      s.append(el("h3", null, label ? `${label}, ${longDay(k).replace(/ \d{4}$/, "")}` : longDay(k)));
+      s.append(el("h3", null, label ? `${T(label)}, ${longDayNY(k)}` : longDay(k)));
       const ul = el("ul", "entries"); ul.append(...xs.map(entry)); s.append(ul);
       return s;
     }));
@@ -657,7 +668,7 @@
       const nb = b.filter(x => !seenB.has(x.id)), nr = r.filter(x => !seenR.has(x.id));
       if (!nb.length && !nr.length) return;
       chime();
-      const msg = nb.length ? `New booking request from ${nb[0].name}: ${nb[0].service}, ${niceDay(nb[0].visit_date).replace(/ \d{4}$/, "")}` + (nb.length > 1 ? ` (and ${nb.length - 1} more)` : "")
+      const msg = nb.length ? `New booking request from ${nb[0].name}: ${nb[0].service}, ${shortDay(nb[0].visit_date)}` + (nb.length > 1 ? ` (and ${nb.length - 1} more)` : "")
         : `New ${nr[0].rating}-star review from ${nr[0].first_name}` + (nr.length > 1 ? ` (and ${nr.length - 1} more)` : "");
       note.textContent = msg; note.className = "toast new"; note.hidden = false; clearTimeout(say.t); say.t = setTimeout(() => note.hidden = true, 8000);
       await loadAll();
@@ -670,6 +681,18 @@
   $("#menu-btn").onclick = () => drawer(true);
   $("#scrim").onclick = () => drawer(false);
   addEventListener("keydown", e => { if (e.key === "Escape") drawer(false); });
+
+  /* ---------- language switch: redraw what scripts wrote (dates, counts) ---------- */
+  document.addEventListener("ci-lang", () => {
+    if (!session || $("#app").hidden) return;
+    render();
+    if (section === "history") renderHistory();
+    if (section === "team") renderTeam();
+    if (section === "account") renderAccount();
+    const b = document.querySelector(`.snav button[data-sec="${section}"]`);
+    $("#top-title").textContent = b ? b.childNodes[1].textContent.trim() : "";
+    paintSound();
+  });
 
   /* ---------- start ---------- */
   async function start() {

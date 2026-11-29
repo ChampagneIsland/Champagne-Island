@@ -19,21 +19,22 @@
     "Birding": "birding", "Recreational fishing": "recreational-fishing", "Tour packages": "tour-packages",
     "Water recreation rentals": "water-recreation-rentals"
   };
-  const months = ["Jan","Feb","Mar","Apr","May","Jun","Jul","Aug","Sep","Oct","Nov","Dec"];
   const el = (tag, cls, text) => { const e = document.createElement(tag); if (cls) e.className = cls; if (text != null) e.textContent = text; return e; };
   const stars = n => "★".repeat(n) + "☆".repeat(5 - n);
-  const when = v => { const m = /^(\d{4})-(\d{2})$/.exec(v || ""); return m ? months[+m[2] - 1] + " " + m[1] : ""; };
+  const LOC = () => (window.CI_I18N ? window.CI_I18N.locale() : "en-GB");
+  const when = v => { const m = /^(\d{4})-(\d{2})$/.exec(v || ""); return m ? new Date(+m[1], +m[2] - 1, 1).toLocaleDateString(LOC(), { month: "short", year: "numeric" }) : ""; };
 
   function card(r, featured) {
     const a = el("article", "gr-card" + (featured ? " gr-feat" : ""));
     const s = el("span", "gr-stars", stars(r.rating)); s.setAttribute("aria-label", r.rating + " out of 5 stars");
     const who = el("div", "gr-who"), av = el("div", "gr-av", (r.first_name || "?").trim().charAt(0).toUpperCase());
     av.setAttribute("aria-hidden", "true");
-    const nm = el("div"); nm.append(el("strong", null, r.first_name), el("span", null, r.city_country));
+    const nm = el("div"); nm.setAttribute("data-i18n-skip", ""); nm.append(el("strong", null, r.first_name), el("span", null, r.city_country));
     who.append(av, nm);
     const meta = el("div", "gr-meta"); meta.append(el("span", null, when(r.visit_date)));
     if (slugs[r.service]) { const c = el("a", "gr-chip", r.service); c.href = "offer/" + slugs[r.service] + ".html"; meta.append(c); }
-    a.append(s, el("blockquote", "gr-quote", r.review), who, meta);
+    const q = el("blockquote", "gr-quote", r.review); q.setAttribute("data-i18n-skip", "");   // the guest's own words
+    a.append(s, q, who, meta);
     return a;
   }
 
@@ -93,4 +94,5 @@
   });
 
   load();
+  document.addEventListener("ci-lang", load);   // redraw dates in the new language
 })();

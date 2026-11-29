@@ -12,6 +12,8 @@ Owner page: https://champagneisland.github.io/Champagne-Island/admin.html
 - `supabase-config.js` Supabase project URL + publishable key (shared by the two files below)
 - `reviews.js` loads approved reviews and sends new ones (homepage)
 - `book.html`, `book.js` booking request page (guests get a reference like CI-7KQ2M; nothing paid online)
+- `i18n.js` English / Spanish switch (EN/ES button in the menus); `i18n-es.js` holds all the Spanish.
+  To fix a translation, edit the Spanish text in `i18n-es.js` (the English on the left must stay exactly as on the page).
 - `content.js` fills in text the owner edits (prices, details, phone, announcement) on every page
 - `admin.html`, `admin.js` owner page ("Staff sign in" in the site menu): Today view with a 14-day
   guest strip and any-day lookup, bookings, reviews, history, closed days, site content, team, my account.

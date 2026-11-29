@@ -10,8 +10,19 @@
   const NIGHTS = ["Overnight accommodation", "Upscale camping", "Retreats"];
   const pad = n => String(n).padStart(2, "0");
   const iso = d => `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`;
-  const nice = s => new Date(s + "T12:00:00").toLocaleDateString("en-GB", { weekday: "short", day: "numeric", month: "short", year: "numeric" });
-  let closed = {};
+  const LOC = () => (window.CI_I18N ? window.CI_I18N.locale() : "en-GB");
+  const T = x => (window.CI_I18N ? window.CI_I18N.t(x) : x);
+  const nice = s => new Date(s + "T12:00:00").toLocaleDateString(LOC(), { weekday: "short", day: "numeric", month: "short", year: "numeric" });
+  let closed = {}, closedRows = [];
+  function drawClosed() {
+    if (!closedRows.length) return;
+    $("#closed-days ul").replaceChildren(...closedRows.slice(0, 12).map(r => {
+      const li = document.createElement("li"); li.append(document.createTextNode(nice(r.day)));
+      if (r.note) { const n = document.createElement("span"); n.setAttribute("data-i18n-skip", ""); n.textContent = " - " + r.note; li.append(n); }
+      return li; }));
+    $("#closed-days").hidden = false;
+  }
+  document.addEventListener("ci-lang", () => { drawClosed(); checkDate(); });
 
   // Dates: today up to one year ahead
   const today = new Date(), max = new Date(); max.setFullYear(max.getFullYear() + 1);
@@ -39,10 +50,7 @@
       .then(r => r.ok ? r.json() : [])
       .then(rows => {
         rows.forEach(r => closed[r.day] = r.note || "");
-        if (!rows.length) return;
-        const ul = $("#closed-days ul");
-        ul.replaceChildren(...rows.slice(0, 12).map(r => { const li = document.createElement("li"); li.textContent = nice(r.day) + (r.note ? " - " + r.note : ""); return li; }));
-        $("#closed-days").hidden = false; checkDate();
+        closedRows = rows; drawClosed(); checkDate();
       }).catch(() => {});
   }
 
@@ -74,7 +82,10 @@
       const data = await res.json().catch(() => null);
       if (!res.ok) { say(data && data.code === "P0001" && data.message ? data.message : "Sorry, your request couldn't be sent right now. Please try again, or contact us directly."); return; }
       $("#b-ref").textContent = data;
-      $("#b-summary").textContent = `${svc.value} on ${nice(v("date"))}` + (nights ? `, ${nights} night${nights > 1 ? "s" : ""}` : "") + `, ${group} ${group === 1 ? "person" : "people"}.`;
+      const es = window.CI_I18N && window.CI_I18N.lang === "es";
+      $("#b-summary").textContent = es
+        ? `${T(svc.value)} el ${nice(v("date"))}` + (nights ? `, ${nights} noche${nights > 1 ? "s" : ""}` : "") + `, ${group} persona${group === 1 ? "" : "s"}.`
+        : `${svc.value} on ${nice(v("date"))}` + (nights ? `, ${nights} night${nights > 1 ? "s" : ""}` : "") + `, ${group} ${group === 1 ? "person" : "people"}.`;
       $("#b-phone-out").textContent = v("phone");
       form.hidden = true; $("#book-done").hidden = false;
       $("#book-done").scrollIntoView({ block: "start", behavior: "smooth" });

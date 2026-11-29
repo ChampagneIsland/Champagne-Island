@@ -253,3 +253,10 @@ html.js .rv{opacity:0;transform:translateY(28px);transition:opacity .8s,transfor
 /* Staff sign in link in the menu */
 .signin-link{display:inline-flex;align-items:center;gap:.4rem;opacity:.85}
 .signin-link:hover{opacity:1}
+
+/* Language switch (i18n.js) */
+.nav .menu>li>a{white-space:nowrap}
+.lang-toggle{font:700 .8rem var(--bd);letter-spacing:.04em;border:1.5px solid rgba(255,255,255,.55);background:transparent;color:#fff;border-radius:999px;padding:.32rem .65rem;cursor:pointer;line-height:1}
+.lang-toggle:hover{border-color:#fff}
+.lang-li{display:flex;align-items:center}
+@media(max-width:1080px){.lang-li{padding:.6rem 0}}
